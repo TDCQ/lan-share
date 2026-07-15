@@ -54,6 +54,28 @@
           <button class="type-tab" data-type="image">图片</button>
         </div>
 
+        <div class="publish-options">
+          <div class="opt">
+            <label for="retentionSelect">保存时长</label>
+            <select id="retentionSelect" class="opt-select">
+              <option value="1800">30 分钟</option>
+              <option value="3600">1 小时</option>
+              <option value="86400" selected>1 天</option>
+              <option value="604800">7 天</option>
+              <option value="">不限时长</option>
+            </select>
+          </div>
+          <div class="opt">
+            <label for="limitSelect">下载 / 查看次数上限</label>
+            <select id="limitSelect" class="opt-select">
+              <option value="" selected>不限次数</option>
+              <option value="1">1 次</option>
+              <option value="3">3 次</option>
+              <option value="10">10 次</option>
+            </select>
+          </div>
+        </div>
+
         <!-- 文本 -->
         <form id="textForm" class="share-form active">
           <div class="form-group">
@@ -103,6 +125,7 @@
           <button type="button" class="btn btn-primary" onclick="copyShareId()">复制 ID</button>
           <button type="button" class="btn btn-ghost" onclick="resetForm()">继续发布</button>
         </div>
+        <p class="success-hint" id="successPolicy"></p>
         <p class="success-hint">将 ID 告知内网中的其他人，在「查看」页输入即可访问</p>
       </div>
     </section>
@@ -138,6 +161,14 @@
           <div class="meta-item">
             <span class="meta-label">发布时间</span>
             <span class="meta-value" id="displayTime"></span>
+          </div>
+          <div class="meta-item" id="metaExpires" hidden>
+            <span class="meta-label">有效期至</span>
+            <span class="meta-value" id="displayExpires"></span>
+          </div>
+          <div class="meta-item" id="metaRemaining" hidden>
+            <span class="meta-label">剩余次数</span>
+            <span class="meta-value" id="displayRemaining"></span>
           </div>
         </div>
 

@@ -80,6 +80,13 @@ function initForms() {
   });
 }
 
+function getPublishOptions() {
+  return {
+    retention: document.getElementById('retentionSelect').value,
+    maxDownloads: document.getElementById('limitSelect').value,
+  };
+}
+
 async function submitText() {
   const content = document.getElementById('textContent').value.trim();
   if (!content) {
@@ -91,7 +98,7 @@ async function submitText() {
     const res = await fetch('/api/share', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'text', content }),
+      body: JSON.stringify({ type: 'text', content, ...getPublishOptions() }),
     });
     const data = await res.json();
     if (data.success) {
@@ -115,6 +122,9 @@ async function submitUpload(type, input) {
   formData.append('file', file);
   formData.append('type', type);
   formData.append('fileName', file.name);
+  const opts = getPublishOptions();
+  formData.append('retention', opts.retention);
+  formData.append('maxDownloads', opts.maxDownloads);
 
   try {
     const res = await fetch('/api/share', { method: 'POST', body: formData });
@@ -213,6 +223,18 @@ function bindPicker(inputId, dropId, onPick) {
 // ---------- 发布成功 ----------
 function showSuccess(shareId) {
   document.getElementById('shareIdDisplay').textContent = shareId;
+
+  const retentionSel = document.getElementById('retentionSelect');
+  const limitSel = document.getElementById('limitSelect');
+  const parts = [];
+  parts.push(retentionSel.value
+    ? retentionSel.options[retentionSel.selectedIndex].text + '后自动删除'
+    : '不限时长');
+  parts.push(limitSel.value
+    ? '限 ' + limitSel.options[limitSel.selectedIndex].text + '，用完即删'
+    : '不限次数');
+  document.getElementById('successPolicy').textContent = parts.join(' · ');
+
   const panel = document.getElementById('successMessage');
   panel.hidden = false;
   panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -282,6 +304,22 @@ function renderShare(share) {
   document.getElementById('displayViewCount').textContent = share.viewCount;
   document.getElementById('displayTime').textContent = new Date(share.createdAt).toLocaleString('zh-CN');
 
+  const metaExpires = document.getElementById('metaExpires');
+  if (share.expiresAt) {
+    document.getElementById('displayExpires').textContent = new Date(share.expiresAt).toLocaleString('zh-CN');
+    metaExpires.hidden = false;
+  } else {
+    metaExpires.hidden = true;
+  }
+
+  const metaRemaining = document.getElementById('metaRemaining');
+  if (share.remainingDownloads !== null && share.remainingDownloads !== undefined) {
+    document.getElementById('displayRemaining').textContent = share.remainingDownloads + ' 次';
+    metaRemaining.hidden = false;
+  } else {
+    metaRemaining.hidden = true;
+  }
+
   document.getElementById('textDisplay').hidden = true;
   document.getElementById('fileDisplay').hidden = true;
   document.getElementById('imageDisplay').hidden = true;
@@ -350,7 +388,15 @@ function renderList(shares) {
     item.querySelector('.share-item-id').textContent = share.id;
     item.querySelector('.type-badge').textContent = TYPE_LABEL[share.type] || share.type;
     item.querySelector('.share-item-preview').textContent = preview;
-    item.querySelector('.share-item-time').textContent = new Date(share.createdAt).toLocaleString('zh-CN');
+
+    let timeText = new Date(share.createdAt).toLocaleString('zh-CN');
+    if (share.expiresAt) {
+      timeText += ' · ' + new Date(share.expiresAt).toLocaleString('zh-CN') + ' 过期';
+    }
+    if (share.maxDownloads) {
+      timeText += ' · 剩 ' + Math.max(share.maxDownloads - share.downloadCount, 0) + ' 次';
+    }
+    item.querySelector('.share-item-time').textContent = timeText;
     item.querySelector('.share-item-views').textContent = share.viewCount + ' 次';
 
     listEl.appendChild(item);
