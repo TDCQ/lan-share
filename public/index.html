@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>内网分享面板</title>
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // 在首帧渲染前应用主题，避免闪烁
+    (function () {
+      var t = localStorage.getItem('theme');
+      if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body>
+  <!-- 顶栏 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">内网分享</span>
+        <span class="brand-sub">LAN Share</span>
+      </div>
+      <div class="topbar-right">
+        <span class="host-chip" id="hostChip" title="当前服务地址"></span>
+        <button id="themeToggle" class="icon-btn" onclick="toggleTheme()" title="切换主题" aria-label="切换主题">
+          <span id="themeIcon">◐</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 分段式导航 -->
+    <nav class="segmented" role="tablist">
+      <button class="seg-btn active" data-page="create" role="tab">发布</button>
+      <button class="seg-btn" data-page="view" role="tab">查看</button>
+      <button class="seg-btn" data-page="list" role="tab">全部分享</button>
+    </nav>
+
+    <!-- 页面1: 发布 -->
+    <section id="create" class="page active">
+      <div class="card">
+        <div class="card-head">
+          <h2>发布新分享</h2>
+          <p class="card-desc">选择类型，内容发布后会生成一个 6 位 ID，凭 ID 即可访问</p>
+        </div>
+
+        <div class="type-tabs" role="tablist">
+          <button class="type-tab active" data-type="text">文本</button>
+          <button class="type-tab" data-type="file">文件</button>
+          <button class="type-tab" data-type="image">图片</button>
+        </div>
+
+        <!-- 文本 -->
+        <form id="textForm" class="share-form active">
+          <div class="form-group">
+            <label for="textContent">文本内容</label>
+            <textarea id="textContent" placeholder="粘贴或输入要分享的文本、代码、链接……" rows="8"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">发布文本</button>
+        </form>
+
+        <!-- 文件 -->
+        <form id="fileForm" class="share-form">
+          <div class="form-group">
+            <input type="file" id="fileInput">
+            <label for="fileInput" class="dropzone" id="fileDrop">
+              <span class="dropzone-title" id="fileName">选择文件，或拖拽到这里</span>
+              <span class="dropzone-hint">单个文件，最大 500 MB</span>
+            </label>
+            <div id="fileInfo" class="picked-file" hidden>
+              <span class="picked-name" id="selectedFileName"></span>
+              <span class="picked-size" id="selectedFileSize"></span>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">发布文件</button>
+        </form>
+
+        <!-- 图片 -->
+        <form id="imageForm" class="share-form">
+          <div class="form-group">
+            <input type="file" id="imageInput" accept="image/*">
+            <label for="imageInput" class="dropzone" id="imageDrop">
+              <span class="dropzone-title" id="imageName">选择图片、拖拽到这里，或直接 Ctrl+V 粘贴</span>
+              <span class="dropzone-hint">支持 PNG / JPG / GIF / WebP，可直接粘贴截图</span>
+            </label>
+            <div id="imagePreview" class="image-preview" hidden>
+              <img id="previewImg" src="" alt="图片预览">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">发布图片</button>
+        </form>
+      </div>
+
+      <!-- 发布成功 -->
+      <div id="successMessage" class="card success-card" hidden>
+        <p class="success-label">发布成功，分享 ID</p>
+        <div class="share-id" id="shareIdDisplay">------</div>
+        <div class="success-actions">
+          <button type="button" class="btn btn-primary" onclick="copyShareId()">复制 ID</button>
+          <button type="button" class="btn btn-ghost" onclick="resetForm()">继续发布</button>
+        </div>
+        <p class="success-hint">将 ID 告知内网中的其他人，在「查看」页输入即可访问</p>
+      </div>
+    </section>
+
+    <!-- 页面2: 查看 -->
+    <section id="view" class="page">
+      <div class="card">
+        <div class="card-head">
+          <h2>查看分享</h2>
+          <p class="card-desc">输入对方给你的 6 位分享 ID</p>
+        </div>
+        <div class="lookup-row">
+          <input type="text" id="shareIdInput" class="id-input" placeholder="ABC123"
+                 maxlength="8" autocomplete="off" spellcheck="false">
+          <button type="button" class="btn btn-primary" onclick="loadShare()">查看</button>
+        </div>
+        <div id="errorMessage" class="inline-error" hidden>
+          <p id="errorText"></p>
+        </div>
+      </div>
+
+      <!-- 分享内容 -->
+      <div id="shareContent" class="card" hidden>
+        <div class="share-meta">
+          <div class="meta-item">
+            <span class="meta-label">分享 ID</span>
+            <span class="meta-value mono" id="displayShareId"></span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">浏览</span>
+            <span class="meta-value" id="displayViewCount">0</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">发布时间</span>
+            <span class="meta-value" id="displayTime"></span>
+          </div>
+        </div>
+
+        <div id="textDisplay" hidden>
+          <div class="content-box"><pre id="textContentDisplay"></pre></div>
+        </div>
+
+        <div id="fileDisplay" hidden>
+          <div class="file-row">
+            <div class="file-row-info">
+              <span class="picked-name" id="fileNameDisplay"></span>
+              <span class="picked-size" id="fileSizeDisplay"></span>
+            </div>
+            <a id="fileDownloadLink" href="" class="btn btn-primary" download>下载</a>
+          </div>
+        </div>
+
+        <div id="imageDisplay" hidden>
+          <img id="imageContentDisplay" class="shared-image" src="" alt="分享的图片">
+        </div>
+      </div>
+    </section>
+
+    <!-- 页面3: 全部分享 -->
+    <section id="list" class="page">
+      <div class="card">
+        <div class="card-head">
+          <h2>全部分享</h2>
+          <p class="card-desc">按时间倒序，点击任意一条直接查看</p>
+        </div>
+        <div id="sharesList" class="shares-list">
+          <div class="list-empty">正在加载…</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>数据保存在内存中，服务重启后清空 · 仅供可信内网环境使用</p>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
